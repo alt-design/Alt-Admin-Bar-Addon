@@ -10,6 +10,7 @@ use Exception;
 use Illuminate\Foundation\Vite;
 use Statamic\Auth\UserTags;
 use Statamic\Contracts\Entries\Entry;
+use Statamic\Contracts\Taxonomies\Term;
 use Statamic\Facades\Site;
 use Statamic\Tags\Tags;
 
@@ -68,7 +69,9 @@ class AltAdminBar extends Tags
             $menuItems = $ourItems;
         }
 
-        $entry = $this->currentEntry();
+        $page = $this->context->get('page');
+        $entry = $page instanceof Entry ? $page : null;
+        $editUrl = $page instanceof Entry || $page instanceof Term ? $page->editUrl() : null;
         $revisionsEnabled = $entry && config('statamic.revisions.enabled');
 
         return view('alt-admin-bar::bar', [
@@ -77,17 +80,10 @@ class AltAdminBar extends Tags
             'avatar' => auth()?->user()?->name[0] ?? '', // We have at least the user
             'preferencesUrl' => cp_route('preferences.user.edit'),
             'profileUrl' => cp_route('account'),
-            'entry' => $entry,
+            'editUrl' => $editUrl,
             'revisionsEnabled' => $revisionsEnabled,
             ...($revisionsEnabled ? $this->revisionViewData($entry) : []),
         ]);
-    }
-
-    private function currentEntry(): ?Entry
-    {
-        $page = $this->context->get('page');
-
-        return $page instanceof Entry ? $page : null;
     }
 
     /**

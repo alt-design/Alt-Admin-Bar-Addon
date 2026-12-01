@@ -4,6 +4,9 @@ use AltDesign\AltAdminBar\Tags\AltAdminBar;
 use Statamic\Contracts\Entries\Entry as EntryContract;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
+use Statamic\Facades\Site;
+use Statamic\Facades\Taxonomy;
+use Statamic\Facades\Term;
 use Statamic\Facades\User;
 
 function renderAdminBar(array $context = []): ?string
@@ -75,4 +78,17 @@ it('renders the revisions menu on an entry when revisions are enabled', function
     actingAsSuperUser();
 
     expect(renderAdminBar(['page' => makeEntry()]))->toContain('Revisions');
+});
+
+it('renders the edit link without revisions when the page is a taxonomy term', function () {
+    config()->set('statamic.revisions.enabled', true);
+    actingAsSuperUser();
+    Taxonomy::make('tags')->save();
+
+    $term = Term::make()->taxonomy('tags')->slug('news')->in(Site::default()->handle());
+
+    expect(renderAdminBar(['page' => $term]))
+        ->toMatch(EDIT_LINK)
+        ->toContain('/cp/taxonomies/tags/terms/news')
+        ->not->toContain('Revisions');
 });
