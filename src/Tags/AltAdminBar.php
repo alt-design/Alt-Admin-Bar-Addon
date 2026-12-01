@@ -69,6 +69,7 @@ class AltAdminBar extends Tags
         }
 
         $entry = $this->currentEntry();
+        $revisionsEnabled = $entry && config('statamic.revisions.enabled');
 
         return view('alt-admin-bar::bar', [
             'adminBarStyles' => $this->styles(),
@@ -76,9 +77,9 @@ class AltAdminBar extends Tags
             'avatar' => auth()?->user()?->name[0] ?? '', // We have at least the user
             'preferencesUrl' => cp_route('preferences.user.edit'),
             'profileUrl' => cp_route('account'),
-            'isEntry' => $entry !== null,
-            'revisionsEnabled' => $entry && config('statamic.revisions.enabled'),
-            ...$this->revisionViewData($entry),
+            'entry' => $entry,
+            'revisionsEnabled' => $revisionsEnabled,
+            ...($revisionsEnabled ? $this->revisionViewData($entry) : []),
         ]);
     }
 
@@ -94,30 +95,19 @@ class AltAdminBar extends Tags
      *
      * @throws Exception
      */
-    private function revisionViewData(?Entry $entry): array
+    private function revisionViewData(Entry $entry): array
     {
-        if (! $entry) {
-            return [
-                'revisions' => collect(),
-                'revisionHrefData' => [],
-                'activeEpoch' => null,
-            ];
-        }
+        $collection = $entry->collectionHandle();
+        $pageId = $entry->id();
 
         return [
-            'revisions' => Data::getRevisionRepository(
-                $entry->collectionHandle(),
-                $entry->id()
-            ),
+            'revisions' => Data::getRevisionRepository($collection, $pageId),
             'revisionHrefData' => [
-                'collection' => $entry->collectionHandle(),
+                'collection' => $collection,
                 'site' => Data::getSite()->handle(),
-                'page' => $entry->id(),
+                'page' => $pageId,
             ],
-            'activeEpoch' => $this->data->getRevisionEpoch(
-                $entry->collectionHandle(),
-                $entry->id()
-            ),
+            'activeEpoch' => $this->data->getRevisionEpoch($collection, $pageId),
         ];
     }
 

@@ -1,6 +1,7 @@
 <?php
 
 use AltDesign\AltAdminBar\Tags\AltAdminBar;
+use Statamic\Contracts\Entries\Entry as EntryContract;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use Statamic\Facades\User;
@@ -23,6 +24,13 @@ function actingAsSuperUser(): void
             ->set('name', 'Super User')
             ->makeSuper()
     );
+}
+
+function makeEntry(): EntryContract
+{
+    Collection::make('pages')->save();
+
+    return Entry::make()->collection('pages')->id('home')->slug('home');
 }
 
 const EDIT_LINK = '/<span>\s*Edit\s*<\/span>/';
@@ -55,21 +63,16 @@ it('renders without the edit link or revisions when the page is not an entry', f
 
 it('renders the edit link when the page is an entry', function () {
     actingAsSuperUser();
-    Collection::make('pages')->save();
 
-    $entry = Entry::make()->collection('pages')->id('home')->slug('home');
-
-    expect(renderAdminBar(['page' => $entry]))
+    expect(renderAdminBar(['page' => makeEntry()]))
         ->toContain('id="alt-admin-bar"')
-        ->toMatch(EDIT_LINK);
+        ->toMatch(EDIT_LINK)
+        ->toContain('/cp/collections/pages/entries/home');
 });
 
 it('renders the revisions menu on an entry when revisions are enabled', function () {
     config()->set('statamic.revisions.enabled', true);
     actingAsSuperUser();
-    Collection::make('pages')->save();
 
-    $entry = Entry::make()->collection('pages')->id('home')->slug('home');
-
-    expect(renderAdminBar(['page' => $entry]))->toContain('Revisions');
+    expect(renderAdminBar(['page' => makeEntry()]))->toContain('Revisions');
 });
