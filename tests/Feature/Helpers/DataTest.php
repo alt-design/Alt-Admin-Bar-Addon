@@ -2,6 +2,7 @@
 
 use AltDesign\AltAdminBar\Helpers\Data;
 use Statamic\Filesystem\Manager;
+use Statamic\Yaml\Yaml;
 
 it('Returns an array when YAML is loaded from the disk', function () {
     $yaml = <<<'YAML'
@@ -32,11 +33,13 @@ it('Returns an array when YAML is loaded from the disk', function () {
 
     $data = new Data(
         manager: $manager,
-        yaml: app(Statamic\Yaml\Yaml::class)
+        yaml: app(Yaml::class)
     );
 
-    $result = $data->getMenuConfig(); // assuming this reads the YAML and parses it
-
-    dd($result);
-
+    expect($data->getMenuConfig())->toMatchArray([
+        'title' => 'Example Post',
+        'slug' => 'example-post',
+        'tags' => ['statamic', 'pestphp', 'testing'],
+        'published' => true,
+    ]);
 });

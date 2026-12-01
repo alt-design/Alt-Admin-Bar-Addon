@@ -9,6 +9,8 @@ use AltDesign\AltAdminBar\Helpers\Data;
 use Exception;
 use Illuminate\Foundation\Vite;
 use Statamic\Auth\UserTags;
+use Statamic\Contracts\Entries\Entry;
+use Statamic\Contracts\Taxonomies\Term;
 use Statamic\Facades\Site;
 use Statamic\Tags\Tags;
 
@@ -67,27 +69,42 @@ class AltAdminBar extends Tags
             $menuItems = $ourItems;
         }
 
+        $page = $this->context->get('page');
+        $entry = $page instanceof Entry ? $page : null;
+        $editUrl = $page instanceof Entry || $page instanceof Term ? $page->editUrl() : null;
+        $revisionsEnabled = $entry && config('statamic.revisions.enabled');
+
         return view('alt-admin-bar::bar', [
             'adminBarStyles' => $this->styles(),
             'menuItems' => $menuItems,
             'avatar' => auth()?->user()?->name[0] ?? '', // We have at least the user
             'preferencesUrl' => cp_route('preferences.user.edit'),
             'profileUrl' => cp_route('account'),
-            'revisionsEnabled' => config('statamic.revisions.enabled'),
-            'revisions' => Data::getRevisionRepository(
-                $this->context['page']->collection->handle,
-                $this->context['page']->id
-            ),
-            'revisionHrefData' => [
-                'collection' => $this->context['page']->collection->handle,
-                'site' => Data::getSite()->handle(),
-                'page' => $this->context['page']->id,
-            ],
-            'activeEpoch' => $this->data->getRevisionEpoch(
-                $this->context['page']->collection->handle,
-                $this->context['page']->id
-            ),
+            'editUrl' => $editUrl,
+            'revisionsEnabled' => $revisionsEnabled,
+            ...($revisionsEnabled ? $this->revisionViewData($entry) : []),
         ]);
+    }
+
+    /**
+     * @return array{revisions: mixed, revisionHrefData: array<string, string>, activeEpoch: ?int}
+     *
+     * @throws Exception
+     */
+    private function revisionViewData(Entry $entry): array
+    {
+        $collection = $entry->collectionHandle();
+        $pageId = $entry->id();
+
+        return [
+            'revisions' => Data::getRevisionRepository($collection, $pageId),
+            'revisionHrefData' => [
+                'collection' => $collection,
+                'site' => Data::getSite()->handle(),
+                'page' => $pageId,
+            ],
+            'activeEpoch' => $this->data->getRevisionEpoch($collection, $pageId),
+        ];
     }
 
     private function styles(): string
