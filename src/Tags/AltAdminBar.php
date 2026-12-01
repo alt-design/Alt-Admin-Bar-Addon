@@ -9,6 +9,7 @@ use AltDesign\AltAdminBar\Helpers\Data;
 use Exception;
 use Illuminate\Foundation\Vite;
 use Statamic\Auth\UserTags;
+use Statamic\Contracts\Entries\Entry;
 use Statamic\Facades\Site;
 use Statamic\Tags\Tags;
 
@@ -67,27 +68,57 @@ class AltAdminBar extends Tags
             $menuItems = $ourItems;
         }
 
+        $entry = $this->currentEntry();
+
         return view('alt-admin-bar::bar', [
             'adminBarStyles' => $this->styles(),
             'menuItems' => $menuItems,
             'avatar' => auth()?->user()?->name[0] ?? '', // We have at least the user
             'preferencesUrl' => cp_route('preferences.user.edit'),
             'profileUrl' => cp_route('account'),
-            'revisionsEnabled' => config('statamic.revisions.enabled'),
+            'isEntry' => $entry !== null,
+            'revisionsEnabled' => $entry && config('statamic.revisions.enabled'),
+            ...$this->revisionViewData($entry),
+        ]);
+    }
+
+    private function currentEntry(): ?Entry
+    {
+        $page = $this->context->get('page');
+
+        return $page instanceof Entry ? $page : null;
+    }
+
+    /**
+     * @return array{revisions: mixed, revisionHrefData: array<string, string>, activeEpoch: ?int}
+     *
+     * @throws Exception
+     */
+    private function revisionViewData(?Entry $entry): array
+    {
+        if (! $entry) {
+            return [
+                'revisions' => collect(),
+                'revisionHrefData' => [],
+                'activeEpoch' => null,
+            ];
+        }
+
+        return [
             'revisions' => Data::getRevisionRepository(
-                $this->context['page']->collection->handle,
-                $this->context['page']->id
+                $entry->collectionHandle(),
+                $entry->id()
             ),
             'revisionHrefData' => [
-                'collection' => $this->context['page']->collection->handle,
+                'collection' => $entry->collectionHandle(),
                 'site' => Data::getSite()->handle(),
-                'page' => $this->context['page']->id,
+                'page' => $entry->id(),
             ],
             'activeEpoch' => $this->data->getRevisionEpoch(
-                $this->context['page']->collection->handle,
-                $this->context['page']->id
+                $entry->collectionHandle(),
+                $entry->id()
             ),
-        ]);
+        ];
     }
 
     private function styles(): string

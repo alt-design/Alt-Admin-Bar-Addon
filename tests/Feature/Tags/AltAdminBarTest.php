@@ -1,20 +1,75 @@
 <?php
 
 use AltDesign\AltAdminBar\Tags\AltAdminBar;
-use App\Models\User;
+use Statamic\Facades\Collection;
+use Statamic\Facades\Entry;
+use Statamic\Facades\User;
 
-use function Pest\Laravel\actingAs;
-use function PHPUnit\Framework\assertSame;
+function renderAdminBar(array $context = []): ?string
+{
+    return app(AltAdminBar::class)
+        ->setContext($context)
+        ->setParameters([])
+        ->index()
+        ?->render();
+}
 
-it('Returns avatar initial for logged in user', function () {
-    actingAs(User::factory->create([
-        'name' => 'Joe Bloggs',
-    ]));
+function actingAsSuperUser(): void
+{
+    test()->actingAs(
+        User::make()
+            ->id('super-user')
+            ->email('super@example.com')
+            ->set('name', 'Super User')
+            ->makeSuper()
+    );
+}
 
-    $result = (new AltAdminBar(
-        Mockery::mock(\Statamic\Auth\UserTags::class),
-        Mockery::mock(\Illuminate\Foundation\Vite::class)
-    ))->avatar();
+const EDIT_LINK = '/<span>\s*Edit\s*<\/span>/';
 
-    assertSame('J', $result);
+it('renders nothing for a guest', function () {
+    expect(renderAdminBar())->toBeNull();
+});
+
+it('renders nothing for a user who is not a super user', function () {
+    test()->actingAs(User::make()->id('editor')->email('editor@example.com'));
+
+    expect(renderAdminBar())->toBeNull();
+});
+
+it('renders without the edit link or revisions when the page is not an entry', function (array $context) {
+    config()->set('statamic.revisions.enabled', true);
+    actingAsSuperUser();
+
+    $html = renderAdminBar($context);
+
+    expect($html)
+        ->toContain('id="alt-admin-bar"')
+        ->toContain('Hey there Super User!')
+        ->not->toMatch(EDIT_LINK)
+        ->not->toContain('Revisions');
+})->with([
+    'no page in the context' => [[]],
+    'a page that is not an entry' => [['page' => ['title' => 'Page not found']]],
+]);
+
+it('renders the edit link when the page is an entry', function () {
+    actingAsSuperUser();
+    Collection::make('pages')->save();
+
+    $entry = Entry::make()->collection('pages')->id('home')->slug('home');
+
+    expect(renderAdminBar(['page' => $entry]))
+        ->toContain('id="alt-admin-bar"')
+        ->toMatch(EDIT_LINK);
+});
+
+it('renders the revisions menu on an entry when revisions are enabled', function () {
+    config()->set('statamic.revisions.enabled', true);
+    actingAsSuperUser();
+    Collection::make('pages')->save();
+
+    $entry = Entry::make()->collection('pages')->id('home')->slug('home');
+
+    expect(renderAdminBar(['page' => $entry]))->toContain('Revisions');
 });
