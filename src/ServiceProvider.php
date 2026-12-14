@@ -34,7 +34,7 @@ class ServiceProvider extends AddonServiceProvider
 
     public function bootAddon()
     {
-        $this->loadViewsFrom('../resources/views', 'alt-admin-bar');
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'alt-admin-bar');
 
         $this->publishes([
             __DIR__.'/../resources/views' => base_path('resources/views/vendor/alt-admin-bar'),
